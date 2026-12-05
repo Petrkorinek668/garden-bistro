@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Garden Bistro – Camping Chvalšiny</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-stone-100 text-stone-800 pb-32 antialiased">
+
+  <!-- HORNÍ HERO HLAVIČKA S FOTKOU -->
+  <div class="relative bg-emerald-950 text-white">
+    <div class="absolute inset-0 overflow-hidden">
+      <img src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1200&q=80"
+           alt="Garden Bistro"
+           class="w-full h-full object-cover opacity-35">
+      <div class="absolute inset-0 bg-gradient-to-t from-emerald-950 via-emerald-950/70 to-black/40"></div>
+    </div>
+
+    <div class="relative max-w-lg mx-auto px-4 pt-4 pb-6">
+      <!-- Horní lišta: Jazyky + Odznak stolu -->
+      <div class="flex items-center justify-between gap-2 mb-5">
+        <!-- Přepínač jazyků -->
+        <div class="flex bg-black/40 backdrop-blur-md p-1 rounded-full border border-white/15 text-xs font-semibold">
+          <button onclick="setLang('cs')" id="lang-cs" class="px-2.5 py-1 rounded-full bg-white text-emerald-950 transition">CZ</button>
+          <button onclick="setLang('en')" id="lang-en" class="px-2.5 py-1 rounded-full text-white/80 hover:text-white transition">EN</button>
+          <button onclick="setLang('de')" id="lang-de" class="px-2.5 py-1 rounded-full text-white/80 hover:text-white transition">DE</button>
+          <button onclick="setLang('nl')" id="lang-nl" class="px-2.5 py-1 rounded-full text-white/80 hover:text-white transition">NL</button>
+        </div>
+
+        <!-- Odznak stolu (QR detekce) -->
+        <div class="flex items-center gap-2 bg-amber-400 text-stone-950 px-3.5 py-1.5 rounded-full font-extrabold text-xs shadow-lg">
+          <span>🪑</span>
+          <span id="ui-table-label">Stůl č.</span>
+          <span id="table-number" class="text-sm">1</span>
+        </div>
+      </div>
+
+      <!-- Název restaurace -->
+      <div class="space-y-1">
+        <div class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300 uppercase tracking-wider">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          Camping Chvalšiny • Otevřeno do 22:00
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Garden Bistro</h1>
+        <p id="ui-subtitle" class="text-xs sm:text-sm text-stone-200/90">
+          Objednejte si pohodlně přímo ke stolu. Jídlo i pití vám přineseme.
+        </p>
+      </div>
+
+      <!-- Demo přepínač stolů pro prezentaci Mírovi a Terce -->
+      <div class="mt-4 bg-white/10 backdrop-blur-md border border-white/15 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+        <span class="text-emerald-200 font-medium">📱 Demo režim (simulace QR stolu):</span>
+        <select id="table-selector" onchange="changeTable(this.value)" class="bg-white text-stone-900 rounded-lg px-2.5 py-1 font-bold focus:outline-none"></select>
+      </div>
+    </div>
+  </div>
+
+  <!-- STICKY NAVIGACE: VYHLEDÁVÁNÍ A KATEGORIE -->
+  <div class="sticky top-0 z-20 bg-stone-100/95 backdrop-blur-md border-b border-stone-200/80 shadow-sm">
+    <div class="max-w-lg mx-auto px-4 pt-3 pb-2.5 space-y-2.5">
+      <!-- Vyhledávání -->
+      <div class="relative">
+        <span class="absolute left-3.5 top-2.5 text-stone-400 text-sm">🔍</span>
+        <input type="text" id="search-input" oninput="renderMenu()" placeholder="Hledat jídlo, pizzu nebo nápoj..."
+               class="w-full bg-white pl-9 pr-4 py-2 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600">
+      </div>
+      <!-- Záložky kategorií -->
+      <div id="category-tabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+    </div>
+  </div>
+
+  <!-- HLAVNÍ SEZNAM POLOŽEK -->
+  <main class="max-w-lg mx-auto px-4 pt-4 space-y-3" id="menu-list"></main>
+
+  <!-- PLOVOUCÍ SPODNÍ LIŠTA KOŠÍKU -->
+  <div id="cart-bar" class="fixed bottom-0 inset-x-0 z-30 p-4 pointer-events-none hidden">
+    <div class="max-w-lg mx-auto pointer-events-auto">
+      <button onclick="openCheckout()"
+              class="w-full bg-emerald-800 hover:bg-emerald-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between transition transform active:scale-[0.99]">
+        <div class="flex items-center gap-3">
+          <div class="bg-amber-400 text-stone-950 font-extrabold w-8 h-8 rounded-xl flex items-center justify-center text-sm" id="cart-count">0</div>
+          <div class="text-left">
+            <div class="text-xs text-emerald-200 font-medium" id="ui-view-order">Zobrazit objednávku</div>
+            <div class="text-xs text-white/80"><span id="ui-table-short">Stůl</span> #<span id="cart-table-badge">1</span></div>
+          </div>
+        </div>
+        <div class="text-lg font-extrabold tracking-tight">
+          <span id="cart-total">0</span> Kč →
+        </div>
+      </button>
+    </div>
+  </div>
+
+  <!-- MODÁLNÍ OKNO: KOŠÍK A ONLINE PLATBA -->
+  <div id="checkout-modal" class="fixed inset-0 bg-black/65 backdrop-blur-xs z-40 hidden flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto space-y-4 shadow-2xl">
+      <div class="flex justify-between items-center border-b border-stone-100 pb-3">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Garden Bistro</span>
+          <h2 class="font-extrabold text-xl text-stone-900"><span id="ui-order-title">Objednávka – Stůl č.</span> <span id="checkout-table">1</span></h2>
+        </div>
+        <button onclick="closeCheckout()" class="w-8 h-8 rounded-full bg-stone-100 text-stone-500 hover:text-stone-900 font-bold">✕</button>
+      </div>
+
+      <!-- Položky v košíku -->
+      <div id="checkout-items" class="divide-y divide-stone-100 text-sm"></div>
+
+      <!-- Poznámka pro kuchyni -->
+      <div>
+        <label id="ui-note-label" class="block text-xs font-bold text-stone-500 uppercase mb-1.5">Poznámka pro kuchyni / obsluhu</label>
+        <input type="text" id="order-note" placeholder="Např. bez cibule, příbory navíc, alergie..."
+               class="w-full border border-stone-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600">
+      </div>
+
+      <!-- Spropitné pro obsluhu (volitelné) -->
+      <div>
+        <label class="block text-xs font-bold text-stone-500 uppercase mb-1.5">Spropitné pro tým (volitelné)</label>
+        <div class="grid grid-cols-4 gap-2 text-xs font-bold">
+          <button type="button" onclick="setTip(0)" id="tip-0" class="tip-btn py-2 rounded-xl border border-emerald-700 bg-emerald-50 text-emerald-800">0 %</button>
+          <button type="button" onclick="setTip(5)" id="tip-5" class="tip-btn py-2 rounded-xl border border-stone-200 text-stone-600">5 %</button>
+          <button type="button" onclick="setTip(10)" id="tip-10" class="tip-btn py-2 rounded-xl border border-stone-200 text-stone-600">10 %</button>
+          <button type="button" onclick="setTip(15)" id="tip-15" class="tip-btn py-2 rounded-xl border border-stone-200 text-stone-600">15 %</button>
+        </div>
+      </div>
+
+      <!-- Souhrn ceny -->
+      <div class="bg-stone-50 p-4 rounded-2xl border border-stone-200/70 space-y-1.5 text-sm">
+        <div class="flex justify-between text-stone-500">
+          <span>Mezisoučet</span>
+          <span><span id="checkout-subtotal">0</span> Kč</span>
+        </div>
+        <div class="flex justify-between text-stone-500">
+          <span>Spropitné</span>
+          <span><span id="checkout-tip">0</span> Kč</span>
+        </div>
+        <div class="flex justify-between items-center font-extrabold text-base pt-2 border-t border-stone-200">
+          <span id="ui-total-label">Celkem k úhradě</span>
+          <span class="text-emerald-800 text-2xl"><span id="checkout-total">0</span> Kč</span>
+        </div>
+      </div>
+
+      <!-- Tlačítka platby -->
+      <div class="space-y-2 pt-1">
+        <button onclick="processPayment('Apple Pay / Karta')"
+                class="w-full bg-stone-950 hover:bg-black text-white font-bold py-3.5 rounded-2xl shadow-lg flex items-center justify-center gap-2 transition">
+          <span> Pay / Google Pay / Karta</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODÁLNÍ OKNO: POTVRZENÍ + NÁHLED BONU DO DOTYKAČKY -->
+  <div id="success-modal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-6 text-center space-y-4 shadow-2xl">
+      <div class="w-16 h-16 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center text-3xl mx-auto">✓</div>
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-emerald-700">Platba přijata</div>
+        <h3 class="text-2xl font-extrabold text-stone-900 mt-0.5">Objednávka odeslána!</h3>
+        <p class="text-sm text-stone-500 mt-1">
+          Objednávka <strong>#<span id="done-order-num">412</span></strong> pro <strong>Stůl č. <span id="done-table">1</span></strong> už se připravuje.
+        </p>
+      </div>
+
+      <!-- Vizualizace bonu v Dotykačce (pro prezentaci Mírovi a Terce) -->
+      <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-3.5 text-left font-mono text-xs text-stone-800 space-y-1.5">
+        <div class="flex justify-between font-bold border-b border-amber-200 pb-1">
+          <span>🖨️ NÁHLED BONU V DOTYKAČCE</span>
+          <span>STŮL #<span id="bon-table">1</span></span>
+        </div>
+        <div id="bon-items" class="space-y-0.5"></div>
+        <div id="bon-note" class="text-red-700 font-bold pt-1"></div>
+        <div class="border-t border-amber-200 pt-1 flex justify-between font-bold">
+          <span>STAV: UHRAZENO ONLINE</span>
+          <span><span id="bon-total">0</span> Kč</span>
+        </div>
+      </div>
+
+      <button onclick="closeSuccess()" class="w-full bg-emerald-800 hover:bg-emerald-900 text-white font-bold py-3 rounded-xl">
+        Zpět do menu
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // PŘEKLADY ROZHRANÍ (CZ / EN / DE / NL)
+    const UI_TEXTS = {
+      cs: {
+        tableLabel: "Stůl č.",
+        tableShort: "Stůl",
+        subtitle: "Objednejte si pohodlně přímo ke stolu. Jídlo i pití vám přineseme.",
+        searchPlaceholder: "Hledat jídlo, pizzu nebo nápoj...",
+        allCat: "Vše",
+        viewOrder: "Zobrazit objednávku",
+        orderTitle: "Objednávka – Stůl č.",
+        noteLabel: "Poznámka pro kuchyni / obsluhu",
+        totalLabel: "Celkem k úhradě"
+      },
+      en: {
+        tableLabel: "Table #",
+        tableShort: "Table",
+        subtitle: "Order comfortably straight to your table. We'll bring everything to you.",
+        searchPlaceholder: "Search food, pizza or drinks...",
+        allCat: "All",
+        viewOrder: "View order",
+        orderTitle: "Order – Table #",
+        noteLabel: "Note for kitchen / staff",
+        totalLabel: "Total to pay"
+      },
+      de: {
+        tableLabel: "Tisch Nr.",
+        tableShort: "Tisch",
+        subtitle: "Bestellen Sie bequem direkt an Ihren Tisch. Wir bringen Ihnen alles.",
+        searchPlaceholder: "Speisen, Pizza oder Getränke suchen...",
+        allCat: "Alle",
+        viewOrder: "Bestellung ansehen",
+        orderTitle: "Bestellung – Tisch Nr.",
+        noteLabel: "Notiz für Küche / Service",
+        totalLabel: "Gesamtbetrag"
+      },
+      nl: {
+        tableLabel: "Tafel nr.",
+        tableShort: "Tafel",
+        subtitle: "Bestel gemakkelijk direct aan uw tafel. Wij brengen alles bij u.",
+        searchPlaceholder: "Zoek gerecht, pizza of drankje...",
+        allCat: "Alles",
+        viewOrder: "Bestelling bekijken",
+        orderTitle: "Bestelling – Tafel nr.",
+        noteLabel: "Opmerking voor keuken / bediening",
+        totalLabel: "Totaal te betalen"
+      }
+    };
+
+    // REÁLNÉ MENU GARDEN BISTRO (s fotkami a vícejazyčnými názvy)
+    const MENU_ITEMS = [
+      {
+        id: 101, category: "Předkrmy", tag: "",
+        name: { cs: "Polévka dle denní nabídky (0,25 l)", en: "Daily Soup (0.25 l)", de: "Tagessuppe (0,25 l)", nl: "Dagsoep (0,25 l)" },
+        desc: { cs: "Čerstvá domácí polévka s pečivem", en: "Fresh homemade soup with bread", de: "Frische hausgemachte Suppe mit Brot", nl: "Verse huisgemaakte soep met brood" },
+        price: 75,
+        img: "https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=300&q=80"
+      },
+      {
+        id: 102, category: "Předkrmy", tag: "Vegetariánské",
+        name: { cs: "Grilovaný hermelín (100 g)", en: "Grilled Camembert (100 g)", de: "Gegrillter Camembert (100 g)", nl: "Gegrilde Camembert (100 g)" },
+        desc: { cs: "Podávaný s brusinkami a toastem", en: "Served with cranberries and toast", de: "Mit Preiselbeeren und Toast", nl: "Geserveerd met cranberry's en toast" },
+        price: 125,
+        img: "https://images.unsplash.com/photo-1452195100486-9cc805987862?auto=format&fit=crop&w=300&q=80"
+      },
+      {
+        id: 103, category: "Předkrmy", tag: "",
+        name: { cs: "Jarní závitky (5 ks)", en: "Spring Rolls (5 pcs)", de: "Frühlingsrollen (5 Stk.)", nl: "Loempia's (5 stuks)" },
+        desc: { cs: "Křupavé závitky se sweet & chilli omáčkou", en: "Crispy rolls with sweet & chilli sauce", de: "Knusprige Rollen mit Sweet-Chili-Sauce", nl: "Krokante loempia's met zoete chilisaus" },
+        price: 95,
+        img: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=300&q=80"
+      },
+      {
+        id: 201, category: "Hlavní jídla", tag: "Oblíbené",
+        name: { cs: "Vepřový řízek (150 g)", en: "Pork Schnitzel (150 g)", de: "Schweineschnitzel (150 g)", nl: "Varkensschnitzel (150 g)" },
+        desc: { cs: "Čerstvě smažený, citron, okurka", en: "Freshly fried, lemon, pickle", de: "Frisch gebraten, Zitrone, Gurke", nl: "Vers gebakken, citroen, augurk" },
+        price: 245,
+        img: "https://images.unsplash.com/photo-1599921841143-819065a55cc6?auto=format&fit=crop&w=300&q=80"
+      },
+      {
+        id: 202, category: "Hlavní jídla", tag: "",
+        name: { cs: "Kuřecí saté (150 g)", en: "Chicken Satay (150 g)", de: "Hähnchen-Satay (150 g)", nl: "Kipsaté (150 g)" },
+        desc: { cs: "Krupuk, arašídová saté omáčka, atjar", en: "Krupuk, peanut satay sauce, atjar", de: "Krupuk, Erdnuss-Satay-Sauce, Atjar", nl: "Kroepoek, satésaus, atjar" },
+        price: 255,
+        img: "https://images.unsplash.com/photo-1529563021893-cc83c992d75d?auto=format&fit=crop&w=300&q=80"
+      },
+      {
+        id: 203, category: "Hlavní jídla", tag: "Tip šéfkuchaře",
+        name: { cs: "Filet z pstruha (200 g)", en: "Trout Fillet (200 g)", de: "Forellenfilet (200 g)", nl: "Forelfilet (200 g)" },
+        desc: { cs: "Pečený na másle s čerstvými bylinkami", en: "Butter-baked with fresh herbs", de: "In Butter gebacken mit frischen Kräutern", nl: "Gebakken in boter met verse kruiden" },
+        price: 285,
+        img: "https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=300&q=80"
+      },
+      {
+        id: 204, category: "Hlavní jídla", tag: "",
+        name: { cs: "Hovězí steak silver side (300 g)", en: "Beef Steak Silver Side (300 g)", de: "Rindersteak Silver Side (300 g)", nl: "Biefstuk Silver Side (300 g)" },
+        desc: { cs: "Šťavnatý steak s bylinkovým máslem", en: "Juicy steak with herb butter", de: "Saftiges Steak mit Kräuterbutter", nl: "Sappige biefstuk met kruidenboter" },
+        price: 385,
+        img: "https://images.unsplash.com/photo-1600891964092-4316c288032e?auto=format&fit=crop&w=300&q=80"
+      },
+      {
+        id: 301, category: "Hamburgery", tag: "Oblíbené",
+        name: { cs: "Cheeseburger 100 % hovězí (190 g)", en: "100% Beef Cheeseburger (190 g)", de: "100% Rindfleisch-Cheeseburger (190 g)", nl: "100% Rundvlees Cheeseburger (190 g)" },
+        desc: { cs: "Slanina, čedar, smažená cibulka, majonéza", en: "Bacon, cheddar, fried onions, mayo", de: "Speck, Cheddar, Röstzwiebeln, Mayo", nl: "Spek, cheddar, gebakken uitjes, mayonaise" },
+        price: 265,
+        img: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=300&q=80"
+      },
+      {
+        id: 302, category: "Hamburgery", tag: "Vegetariánské",
+        name: { cs: "Veggieburger (150 g)", en: "Veggie Burger (150 g)", de: "Veggie-Burger (150 g)", nl: "Veggieburger (150 g)" },
+        desc: { cs: "Burger z červené řepy a fazolí, čedar, salát", en: "Beetroot & bean patty, cheddar, salad", de: "Rote-Bete-Bohnen-Patty, Cheddar, Salat", nl: "Bieten- en bonenburger, cheddar, salade" },
+        price: 255,
+        img: "https://images.unsplash.com/photo-1520072959219-c595dc870360?auto=format&fit=crop&w=300&q=80"
+      },
+      {
+        id: 401, category: "Pizza", tag: "Vegetariánské",
+        name: { cs: "Pizza Margherita", en: "Pizza Margherita", de: "Pizza Margherita", nl: "Pizza Margherita" },
+        desc: { cs: "Pomodoro, mozzarella, čerstvá bazalka", en: "Tomato sauce, mozzarella, fresh basil", de: "Tomatensauce, Mozzarella, frisches Basilikum", nl: "Tomatensaus, mozzarella, verse basilicum" },
+        price: 190,
+        img: "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=300&q=80"
+      },
+      {
+        id: 402, category: "Pizza", tag: "Oblíbené",
+        name: { cs: "Pizza Garden", en: "Pizza Garden", de: "Pizza Garden", nl: "Pizza Garden" },
+        desc: { cs: "Pomodoro, mozzarella, italská pancetta, rajčátka, parmazán", en: "Tomato, mozzarella, Italian pancetta, cherry tomatoes, parmesan", de: "Tomaten, Mozzarella, italienische Pancetta, Tomaten, Parmesan", nl: "Tomaat, mozzarella, Italiaanse pancetta, tomaatjes, parmezaan" },
+        price: 285,
+        img: "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=300&q=80"
+      },
+      {
+        id: 403, category: "Pizza", tag: "",
+        name: { cs: "Pizza Quattro Formaggi", en: "Pizza Quattro Formaggi", de: "Pizza Quattro Formaggi", nl: "Pizza Quattro Formaggi" },
+        desc: { cs: "Pomodoro, mozzarella, niva, hermelín, parmazán", en: "Tomato, mozzarella, blue cheese, camembert, parmesan", de: "Tomaten, Mozzarella, Blauschimmelkäse, Camembert, Parmesan", nl: "Tomaat, mozzarella, blauwe kaas, camembert, parmezaan" },
+        price: 265,
+        img: "https://images.unsplash.com/photo-1571407970349-bc81e7e96d47?auto=format&fit=crop&w=300&q=80"
+      },
+      {
+        id: 501, category: "Dezerty", tag: "",
+        name: { cs: "Čokoládový fondant", en: "Chocolate Fondant", de: "Schokoladenfondant", nl: "Chocoladefondant" },
+        desc: { cs: "Teplý čokoládový dortík s malinovou omáčkou", en: "Warm chocolate cake with raspberry sauce", de: "Warmer Schokoladenkuchen mit Himbeersauce", nl: "Warme chocoladetaart met frambozensaus" },
+        price: 130,
+        img: "https://images.unsplash.com/photo-1624353365286-3f8d62daad51?auto=format&fit=crop&w=300&q=80"
+      },
+      {
+        id: 601, category: "Nápoje", tag: "Čepované",
+        name: { cs: "Pilsner Urquell (0,5 l)", en: "Pilsner Urquell Draught (0.5 l)", de: "Pilsner Urquell vom Fass (0,5 l)", nl: "Pilsner Urquell van de tap (0,5 l)" },
+        desc: { cs: "Čepovaný plzeňský ležák", en: "Fresh Czech pilsner lager", de: "Frisch gezapftes tschechisches Lagerbier", nl: "Vers getapt Tsjechisch pilsener" },
+        price: 69,
+        img: "https://images.unsplash.com/photo-1608270586620-248524c67de9?auto=format&fit=crop&w=300&q=80"
+      },
+      {
+        id: 602, category: "Nápoje", tag: "",
+        name: { cs: "Domácí malinová limonáda (0,5 l)", en: "Homemade Raspberry Lemonade (0.5 l)", de: "Hausgemachte Himbeerlimonade (0,5 l)", nl: "Huisgemaakte frambozenlimonade (0,5 l)" },
+        desc: { cs: "S čerstvou mátou a ledem", en: "With fresh mint and ice", de: "Mit frischer Minze und Eis", nl: "Met verse munt en ijs" },
+        price: 85,
+        img: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=300&q=80"
+      }
+    ];
+
+    const TOTAL_TABLES = 26;
+    let currentTable = 1;
+    let currentLang = "cs";
+    let activeCategory = "ALL";
+    let cart = {};
+    let tipPercent = 0;
+
+    function initTableFromURL() {
+      const params = new URLSearchParams(window.location.search);
+      const stulParam = parseInt(params.get("stul"), 10);
+      if (stulParam >= 1 && stulParam <= TOTAL_TABLES) {
+        currentTable = stulParam;
+      }
+      const selector = document.getElementById("table-selector");
+      for (let i = 1; i <= TOTAL_TABLES; i++) {
+        const opt = document.createElement("option");
+        opt.value = i;
+        opt.textContent = "Stůl č. " + i;
+        if (i === currentTable) opt.selected = true;
+        selector.appendChild(opt);
+      }
+      updateTableDisplay();
+    }
+
+    function changeTable(val) {
+      currentTable = parseInt(val, 10);
+      updateTableDisplay();
+    }
+
+    function updateTableDisplay() {
+      document.getElementById("table-number").textContent = currentTable;
+      document.getElementById("cart-table-badge").textContent = currentTable;
+      document.getElementById("checkout-table").textContent = currentTable;
+    }
+
+    function setLang(lang) {
+      currentLang = lang;
+      ["cs", "en", "de", "nl"].forEach(l => {
+        const btn = document.getElementById("lang-" + l);
+        if (l === lang) {
+          btn.className = "px-2.5 py-1 rounded-full bg-white text-emerald-950 transition";
+        } else {
+          btn.className = "px-2.5 py-1 rounded-full text-white/80 hover:text-white transition";
+        }
+      });
+      const t = UI_TEXTS[lang];
+      document.getElementById("ui-table-label").textContent = t.tableLabel;
+      document.getElementById("ui-table-short").textContent = t.tableShort;
+      document.getElementById("ui-subtitle").textContent = t.subtitle;
+      document.getElementById("search-input").placeholder = t.searchPlaceholder;
+      document.getElementById("ui-view-order").textContent = t.viewOrder;
+      document.getElementById("ui-order-title").textContent = t.orderTitle;
+      document.getElementById("ui-note-label").textContent = t.noteLabel;
+      document.getElementById("ui-total-label").textContent = t.totalLabel;
+
+      renderCategories();
+      renderMenu();
+    }
+
+    function renderCategories() {
+      const t = UI_TEXTS[currentLang];
+      const cats = ["ALL", ...new Set(MENU_ITEMS.map(i => i.category))];
+      document.getElementById("category-tabs").innerHTML = cats.map(cat => {
+        const label = cat === "ALL" ? t.allCat : cat;
+        const active = activeCategory === cat;
+        return `
+          <button onclick="selectCategory('${cat}')"
+            class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${
+              active
+                ? "bg-emerald-800 text-white shadow-sm"
+                : "bg-white text-stone-700 border border-stone-200 hover:bg-stone-50"
+            }">
+            ${label}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function selectCategory(cat) {
+      activeCategory = cat;
+      renderCategories();
+      renderMenu();
+    }
+
+    function renderMenu() {
+      const q = (document.getElementById("search-input").value || "").toLowerCase();
+      const filtered = MENU_ITEMS.filter(item => {
+        const matchesCat = activeCategory === "ALL" || item.category === activeCategory;
+        const name = item.name[currentLang].toLowerCase();
+        const desc = item.desc[currentLang].toLowerCase();
+        const matchesSearch = !q || name.includes(q) || desc.includes(q);
+        return matchesCat && matchesSearch;
+      });
+
+      document.getElementById("menu-list").innerHTML = filtered.map(item => {
+        const qty = cart[item.id] || 0;
+        return `
+          <div class="bg-white p-3.5 rounded-2xl border border-stone-200/80 shadow-xs flex gap-3.5 items-center">
+            <img src="${item.img}" alt="${item.name[currentLang]}" class="w-20 h-20 rounded-xl object-cover shrink-0 bg-stone-200">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[11px] font-bold text-emerald-700">${item.category}</span>
+                ${item.tag ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">${item.tag}</span>` : ""}
+              </div>
+              <h3 class="font-bold text-stone-900 text-sm sm:text-base leading-snug mt-0.5">${item.name[currentLang]}</h3>
+              <p class="text-xs text-stone-500 line-clamp-2 mt-0.5">${item.desc[currentLang]}</p>
+              <div class="flex items-center justify-between mt-2.5">
+                <span class="font-extrabold text-stone-900 text-sm">${item.price} Kč</span>
+                <div class="flex items-center gap-2">
+                  ${qty > 0 ? `
+                    <button onclick="updateQty(${item.id}, -1)" class="w-7 h-7 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold flex items-center justify-center">−</button>
+                    <span class="font-extrabold text-sm w-4 text-center">${qty}</span>
+                  ` : ""}
+                  <button onclick="updateQty(${item.id}, 1)" class="w-8 h-8 rounded-full bg-emerald-800 hover:bg-emerald-900 text-white font-bold flex items-center justify-center shadow-sm">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function updateQty(itemId, delta) {
+      const next = (cart[itemId] || 0) + delta;
+      if (next <= 0) delete cart[itemId];
+      else cart[itemId] = next;
+      renderMenu();
+      updateCartBar();
+    }
+
+    function getSubtotal() {
+      let sum = 0;
+      for (const [id, qty] of Object.entries(cart)) {
+        const item = MENU_ITEMS.find(i => i.id === Number(id));
+        if (item) sum += item.price * qty;
+      }
+      return sum;
+    }
+
+    function updateCartBar() {
+      const count = Object.values(cart).reduce((a, b) => a + b, 0);
+      const bar = document.getElementById("cart-bar");
+      if (count > 0) {
+        bar.classList.remove("hidden");
+        document.getElementById("cart-count").textContent = count;
+        document.getElementById("cart-total").textContent = getSubtotal();
+      } else {
+        bar.classList.add("hidden");
+      }
+    }
+
+    function setTip(pct) {
+      tipPercent = pct;
+      [0, 5, 10, 15].forEach(p => {
+        const btn = document.getElementById("tip-" + p);
+        btn.className = p === pct
+          ? "tip-btn py-2 rounded-xl border border-emerald-700 bg-emerald-50 text-emerald-800"
+          : "tip-btn py-2 rounded-xl border border-stone-200 text-stone-600";
+      });
+      recalcCheckout();
+    }
+
+    function recalcCheckout() {
+      const sub = getSubtotal();
+      const tip = Math.round(sub * (tipPercent / 100));
+      document.getElementById("checkout-subtotal").textContent = sub;
+      document.getElementById("checkout-tip").textContent = tip;
+      document.getElementById("checkout-total").textContent = sub + tip;
+    }
+
+    function openCheckout() {
+      const rows = [];
+      for (const [id, qty] of Object.entries(cart)) {
+        const item = MENU_ITEMS.find(i => i.id === Number(id));
+        if (item) {
+          rows.push(`
+            <div class="py-2.5 flex justify-between items-center gap-2">
+              <div><span class="font-extrabold text-emerald-800">${qty}×</span> ${item.name[currentLang]}</div>
+              <div class="font-bold whitespace-nowrap">${item.price * qty} Kč</div>
+            </div>
+          `);
+        }
+      }
+      document.getElementById("checkout-items").innerHTML = rows.join("");
+      recalcCheckout();
+      document.getElementById("checkout-modal").classList.remove("hidden");
+    }
+
+    function closeCheckout() {
+      document.getElementById("checkout-modal").classList.add("hidden");
+    }
+
+    function processPayment() {
+      const sub = getSubtotal();
+      const tip = Math.round(sub * (tipPercent / 100));
+      const total = sub + tip;
+      const note = document.getElementById("order-note").value.trim();
+      const orderNum = Math.floor(100 + Math.random() * 900);
+
+      // Vyplnění náhledu bonu pro kuchyni / Dotykačku
+      const bonLines = [];
+      for (const [id, qty] of Object.entries(cart)) {
+        const item = MENU_ITEMS.find(i => i.id === Number(id));
+        if (item) {
+          bonLines.push(`<div class="flex justify-between"><span>${qty}x ${item.name.cs}</span><span>${item.price * qty} Kč</span></div>`);
+        }
+      }
+      if (tip > 0) {
+        bonLines.push(`<div class="flex justify-between text-emerald-800"><span>Spropitné (${tipPercent} %)</span><span>${tip} Kč</span></div>`);
+      }
+
+      document.getElementById("done-order-num").textContent = orderNum;
+      document.getElementById("done-table").textContent = currentTable;
+      document.getElementById("bon-table").textContent = currentTable;
+      document.getElementById("bon-items").innerHTML = bonLines.join("");
+      document.getElementById("bon-note").textContent = note ? "POZN: " + note.toUpperCase() : "";
+      document.getElementById("bon-total").textContent = total;
+
+      closeCheckout();
+      document.getElementById("success-modal").classList.remove("hidden");
+      cart = {};
+      tipPercent = 0;
+      renderMenu();
+      updateCartBar();
+    }
+
+    function closeSuccess() {
+      document.getElementById("success-modal").classList.add("hidden");
+    }
+
+    initTableFromURL();
+    renderCategories();
+    renderMenu();
+  </script>
+</body>
+</html>
